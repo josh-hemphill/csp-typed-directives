@@ -134,11 +134,11 @@ or other changes before your pull request can be ultimately accepted.
 
 ### Git Commit Messages
 
-Use the dev dependency `commitizen` to walk you through writing good commit messages.
+Use a short, descriptive commit subject with a Conventional Commits prefix.
 
 ### JavaScript Styleguide
 
-All JavaScript code is linted with [ESLint](https://eslint.org/).
+All JavaScript code is linted with Oxlint.
 
   - Prefer the object spread operator (`{...anotherObj}`) to `Object.assign()`
   - Inline `export`s with expressions whenever possible
@@ -167,8 +167,8 @@ All JavaScript code is linted with [ESLint](https://eslint.org/).
 ### Specs Styleguide
 
   - Include thoughtfully-worded, well-structured
-  [Jest](https://jestjs.io/) tests next to their dependant modules.
-  - Include integration, build, and platform tests under the `test/` directory.
+  Vitest tests under `tests/`.
+  - Include integration, build, and platform tests under the `tests/` directory.
   - Treat `describe` as a noun or situation.
   - Treat `it` as a statement about state or how an operation changes state.
 
@@ -204,9 +204,12 @@ describe('a dog', () => {
 
 If you want to contribute to the core source code,
 the best way to get a feal for how the internals work,
-is to read over the jest tests that are in the same `src/lib` folder.
+is to read over the Vitest tests in the `tests` folder.
 Many of the internals are also exposed via named exports,
 so you can play around with individual components if you feel it would be helpful.
 
 It's also helpful to be familiar with regex and parsers,
 as well as some idea of what's available when keeping the code platform-agnostic.
+
+For local verification and packed TypeScript consumer fixtures, see
+[Maintaining the 1.x line](../RELEASING.md).

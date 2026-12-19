@@ -1,34 +1,15 @@
 {
 	"name": "csp-typed-directives",
-	"version": "1.1.10",
-	"description": "Provides type information for all CSP directives and related headers' directives; as well as a basic utility funtion that helps convert the typed properties to the header content's policy string.",
+	"version": "1.2.0",
+	"description": "Provides type information for all CSP directives and related headers' directives; as well as a basic utility function that helps convert the typed properties to the header content's policy string.",
 	"type": "module",
 	"scripts": {
-		"dev": "npm run build -- --watch",
-		"pre-push": "run-s build lint:* test:*",
-		"build": "tsup src/index.ts --sourcemap --dts --minify --format cjs,esm",
-		"log": "conventional-changelog -p angular -i CHANGELOG.md -s",
-		"lint": "run-s lint:*",
-		"lint:typescript": "eslint src --ext .ts --fix",
-		"lint:markdown": "markdownlint-cli2-fix \"**/*.md\" \"#node_modules\" \"#CHANGELOG.md\"",
-		"test": "run-s test:*",
-		"test:lint": "eslint src --ext .ts",
-		"test:markdown": "markdownlint-cli2 \"**/*.md\" \"#node_modules\" \"#CHANGELOG.md\"",
-		"test:spelling": "cspell --config ./cSpell.json \"{README.md,.github/*.md,src/**/*.ts,docs/**/*.md}\"",
-		"test:unit": "vitest run -c config/vitest.config.ts --coverage",
-		"watch:test": "vitest watch -c config/vitest.config.ts --watch",
-		"cov:send": "run-s build test && codecov",
-		"doc": "run-s doc:html && open-cli build/docs/index.html",
-		"doc:html": "typedoc src/ --exclude **/*.test.ts --target ES6 --mode file --out build/docs",
-		"doc:json": "typedoc src/ --exclude **/*.test.ts --target ES6 --mode file --json build/docs/typedoc.json",
-		"reset-hard": "git clean -dfx && git reset --hard && npm i",
-		"prepare-release": "run-s reset-hard test doc:html version doc:publish",
-		"ci:validate": "rm -rf node_modules && npm ci && npm run test",
-		"prepublishOnly": "run-s pinst:disable ci:validate build",
-		"semantic-release": "semantic-release",
-		"install:husky": "is-ci || husky install",
-		"pinst:disable": "pinst --disable",
-		"postpublish": "pinst --enable"
+		"build": "tsdown",
+		"dev": "tsdown --watch",
+		"lint": "oxlint src tests scripts",
+		"typecheck": "node node_modules/ts-current/bin/tsc --noEmit",
+		"test": "pnpm lint && pnpm typecheck && vitest run --coverage",
+		"test:packed": "node scripts/packed.mjs"
 	},
 	"repository": {
 		"type": "git",
@@ -64,7 +45,6 @@
 	"homepage": "https://github.com/josh-hemphill/csp-typed-directives#readme",
 	"files": [
 		"dist",
-		"mod.ts",
 		"CHANGELOG.md",
 		"LICENSE",
 		"SECURITY.md",
@@ -73,68 +53,35 @@
 	"main": "dist/index.cjs",
 	"module": "dist/index.js",
 	"exports": {
-		"import": "./dist/index.js",
-		"require": "./dist/index.cjs"
+		".": {
+			"import": {
+				"types": "./dist/index.d.ts",
+				"default": "./dist/index.js"
+			},
+			"require": {
+				"types": "./dist/index.d.cts",
+				"default": "./dist/index.cjs"
+			}
+		}
 	},
 	"types": "dist/index.d.ts",
 	"typings": "dist/index.d.ts",
 	"devDependencies": {
-		"@commitlint/cli": "^17.5.1",
-		"@commitlint/config-conventional": "^17.4.4",
-		"@jest/types": "^29.5.0",
-		"@semantic-release/changelog": "^6.0.3",
-		"@semantic-release/git": "^10.0.1",
-		"@semantic-release/npm": "^10.0.3",
-		"@types/node": "^18.15.11",
-		"@typescript-eslint/eslint-plugin": "^5.58.0",
-		"@typescript-eslint/parser": "^5.58.0",
-		"@vitest/coverage-c8": "^0.30.1",
-		"codecov": "^3.8.2",
-		"commitizen": "^4.3.0",
-		"conventional-changelog-cli": "^2.2.2",
-		"cspell": "^6.31.1",
-		"cz-conventional-changelog": "^3.3.0",
-		"eslint": "^8.38.0",
-		"eslint-plugin-import": "^2.27.5",
-		"eslint-plugin-jest": "^27.2.1",
-		"eslint-plugin-node": "^11.1.0",
-		"eslint-plugin-promise": "^6.1.1",
-		"eslint-plugin-vitest": "^0.1.4",
-		"gh-pages": "^5.0.0",
-		"husky": "^8.0.3",
-		"lint-staged": "^13.2.1",
-		"markdownlint-cli2": "^0.6.0",
-		"npm-run-all": "^4.1.5",
-		"open-cli": "^7.2.0",
-		"pinst": "^3.0.0",
-		"rimraf": "^5.0.0",
-		"semantic-release": "^21.0.1",
-		"semantic-release-license": "^1.0.3",
-		"ts-node": "^10.9.1",
-		"tsup": "^6.7.0",
-		"typedoc": "^0.24.1",
-		"typescript": "^5.0.4",
-		"vitest": "^0.30.1"
+		"@types/node": "22.20.8",
+		"@vitest/coverage-v8": "5.1.2",
+		"acorn": "^8.19.2",
+		"oxlint": "1.98.0",
+		"ts-current": "npm:typescript@7.1.2",
+		"ts-legacy": "npm:typescript@4.1.6",
+		"ts-min": "npm:typescript@5.0.4",
+		"ts-node16": "npm:typescript@4.7.4",
+		"tsdown": "0.23.11",
+		"typescript": "6.0.3",
+		"vitest": "5.1.2",
+		"vscode-jsonrpc": "8.2.1"
 	},
 	"publishConfig": {
 		"access": "public"
 	},
-	"release": {
-		"extends": "./config/.releaserc.json"
-	},
-	"husky": {
-		"hooks": {
-			"pre-commit": "lint-staged",
-			"pre-push": "npm run test"
-		}
-	},
-	"eslintConfig": {
-		"extends": "./config/.eslintrc.json"
-	},
-	"lint-staged": {
-		"*.js": [
-			"eslint --cache --fix",
-			"git add ."
-		]
-	}
+	"packageManager": "pnpm@10.34.10"
 }

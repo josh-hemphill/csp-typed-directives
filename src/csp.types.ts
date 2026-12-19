@@ -79,9 +79,19 @@ type ChildDirectives = {
 	'worker-src'?: Sources
 }
 
+export const scriptKeywords = {
+	'default-src': ['wasm-unsafe-eval', 'inline-speculation-rules'],
+	'script-src': ['wasm-unsafe-eval', 'inline-speculation-rules'],
+	'script-src-elem': ['inline-speculation-rules'],
+} as const;
+
+type ScriptKeyword<K extends keyof typeof scriptKeywords> = typeof scriptKeywords[K][number];
+type ScriptSources<K extends keyof typeof scriptKeywords, T> =
+	(T | ScriptKeyword<K>) | (T | ScriptKeyword<K>)[];
+
 type SourceDirectives = {
 	'connect-src'?: Sources
-	'default-src'?: ActionSource | ActionSource[]
+	'default-src'?: ScriptSources<'default-src', ActionSource>
 	'font-src'?: Sources
 	'frame-src'?: Sources
 	'img-src'?: Sources
@@ -89,8 +99,8 @@ type SourceDirectives = {
 	'media-src'?: Sources
 	'object-src'?: Sources
 	'prefetch-src'?: Sources
-	'script-src'?: ActionSource | ActionSource[]
-	'script-src-elem'?: Sources
+	'script-src'?: ScriptSources<'script-src', ActionSource>
+	'script-src-elem'?: ScriptSources<'script-src-elem', Source>
 	'script-src-attr'?: Sources
 	'style-src'?: Sources
 	'style-src-elem'?: Sources

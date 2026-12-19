@@ -100,13 +100,7 @@ describe('new CspDirectives()',() => {
 			const inst = new CspDirectives({
 				'report-to': 'invalid',
 			});
-			vi.spyOn(inst,'getHeaders');
-			try {
-				inst.getHeaders();
-			} catch (_) {
-				'nothing';
-			}
-			expect(inst.getHeaders).toThrow();
+			expect(() => inst.getHeaders()).toThrow(/Undefined ReportTo/);
 		});
 
 		it('supports wildcards',() => {

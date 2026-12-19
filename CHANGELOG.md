@@ -1,3 +1,20 @@
+## 1.2.0 (unreleased)
+
+**CommonJS support in 1.x.** Version 1.2.0 supports CommonJS and ES modules.
+We plan to drop CommonJS support in the next major release of
+`csp-typed-directives`, which we intend to ship from the `csp-plugins` monorepo.
+If you use `require('csp-typed-directives')`, you can stay on 1.x while you
+migrate to ES module imports.
+
+- Add `wasm-unsafe-eval` to `script-src` and its `default-src` fallback.
+  Adapted from [PR #18](https://github.com/josh-hemphill/csp-typed-directives/pull/18)
+  by Yoav Balasiano (@yoavbls).
+- Support `inline-speculation-rules` in `script-src-elem`, `script-src` and
+  `default-src`. Pass both new keywords without surrounding quotes.
+- Generate the Report-Only header from its own values when a directive is
+  present in both policies. Reports may change if your policies differ.
+- Supply separate TypeScript declarations for ESM and CommonJS consumers.
+
 ## [1.1.10](https://github.com/josh-hemphill/csp-typed-directives/compare/v1.1.9...v1.1.10) (2023-04-12)
 
 
