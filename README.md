@@ -32,7 +32,8 @@ Use the directive's type for configuration-specific completions. Pass
 unquoted keywords and the serializer will add the CSP quotes.
 
 ```ts
-import { CspDirectives, type DirectivesObj } from 'csp-typed-directives';
+import { CspDirectives } from 'csp-typed-directives';
+import type { DirectivesObj } from 'csp-typed-directives';
 
 const scripts: DirectivesObj['script-src'] = ['self', 'wasm-unsafe-eval'];
 const policy = new CspDirectives(
