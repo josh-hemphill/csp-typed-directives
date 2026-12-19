@@ -76,7 +76,7 @@ export async function native(cwd, file, text) {
 	const request = (method, params) => rpc.sendRequest(method, params);
 	const close = async () => {
 		try {
-			await request('shutdown', null);
+			await rpc.sendRequest('shutdown');
 			await rpc.sendNotification('exit');
 		} finally {
 			rpc.dispose();
