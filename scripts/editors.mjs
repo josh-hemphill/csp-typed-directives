@@ -55,6 +55,11 @@ function contracts(map, candidate) {
 	];
 	for (const [key] of map) {
 		if (['report-to', 'trusted-types'].includes(key)) continue;
+		// Check unrestricted widening separately, even when both new keywords are valid.
+		lines.push('// @ts-expect-error arbitrary source');
+		lines.push("new CspDirectives({'" + key + "':'bogus'});");
+		lines.push('// @ts-expect-error arbitrary array member');
+		lines.push("new CspDirectives({'" + key + "':['bogus']});");
 		for (const word of [wasm, speculation]) {
 			const allowed = scripts.includes(key) || (key === 'script-src-elem' && word === speculation);
 			for (const value of [JSON.stringify(word), JSON.stringify([word])]) {
@@ -123,7 +128,7 @@ async function inspect(consumer, pkgName, resolution, ext, candidate, save) {
 			positions.keys,
 			output.keys.find((k) => k.includes('plugin-types')),
 		);
-		save('editor', { paths: service.paths, output });
+		save('editor', { paths: service.paths, output, text, positions });
 		return output;
 	} finally {
 		await service.close();

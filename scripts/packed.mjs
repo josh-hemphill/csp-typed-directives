@@ -8,7 +8,8 @@ import { join, resolve } from 'node:path';
 import { checkEditors } from './editors.mjs';
 
 const name = 'csp-typed-directives';
-const archive = resolve(process.argv[2] ?? name + '-1.2.0.tgz');
+const version = JSON.parse(readFileSync('package.json')).version;
+const archive = resolve(process.argv[2] ?? name + '-' + version + '.tgz');
 const output = resolve('artifacts', process.version);
 mkdirSync(output, { recursive: true });
 const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
@@ -50,7 +51,7 @@ function install(label, file) {
 	const installed = join(cwd, 'node_modules', name);
 	const manifest = JSON.parse(readFileSync(join(installed, 'package.json')));
 	assert.equal(manifest.name, name);
-	assert.equal(manifest.version, label === 'baseline' ? '1.1.10' : '1.2.0');
+	assert.equal(manifest.version, label === 'baseline' ? '1.1.10' : version);
 	for (const [key, ext] of Object.entries({ main: 'cjs', module: 'js', types: 'd.ts' })) {
 		assert.equal(manifest[key], 'dist/index.' + ext);
 	}
