@@ -2,7 +2,7 @@
 	"compilerOptions": {
 		"module": "ESNext",
 		"target": "es2017",
-		"moduleResolution": "node",
+		"moduleResolution": "bundler",
 		"strict": true,
 		"declaration": true,
 		"noUnusedLocals": true,
@@ -16,6 +16,7 @@
 			"node"
 		],
 		"sourceMap": false,
+		"skipLibCheck": true,
 		"noEmitOnError": true
 	},
 	"include": [

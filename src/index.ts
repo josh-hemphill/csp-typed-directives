@@ -14,6 +14,7 @@ import {
 	requireTrustedTypePolicy,
 	sriPolicy,
 	sandboxDirectives,
+	scriptKeywords,
 } from './csp.types.js';
 
 export type ValidSource = Source;
@@ -27,7 +28,19 @@ export const directiveNamesList = <(keyof typeof directiveMap)[]>Object.keys(dir
 type DirectiveName = keyof typeof directiveMap;
 type DirectiveValue = typeof directiveMap[DirectiveName]
 type DirectiveMapPair = [DirectiveName,DirectiveValue]
-type CategoryValue = FlatArray<(typeof directiveValuesByCategory[DirectiveValue[number]]),1>
+type ScriptValue = typeof scriptKeywords[keyof typeof scriptKeywords][number];
+type CategoryValue = ScriptValue | FlatArray<(typeof directiveValuesByCategory[DirectiveValue[number]]),1>
+function keywordsFor(name: DirectiveName): readonly ScriptValue[] {
+	switch (name) {
+		case 'default-src':
+		case 'script-src':
+		case 'script-src-elem':
+			return scriptKeywords[name];
+		default:
+			return [];
+	}
+}
+
 type DirectiveResult = {
 	values: Partial<CategoryValue>[]
 	categories: DirectiveValue
@@ -36,7 +49,7 @@ export const DirectiveMap = new Map<DirectiveName,DirectiveResult>(Object.entrie
 	const [k,v] = <DirectiveMapPair>dPair;
 	return [k,{
 		get values (): Partial<CategoryValue>[] {
-			return this.categories.map((category) => directiveValuesByCategory[category]).flat(1);
+			return [...this.categories.map((category) => directiveValuesByCategory[category]).flat(1), ...keywordsFor(k)];
 		},
 		categories: v,
 	}];
@@ -52,20 +65,17 @@ export type CspDirectiveHeaders = {
 	'Referrer-Policy': string
 }
 
-const PolicySet = new Set([
+const PolicySet = new Set<string>([
 	...actionSource,
 	...baseSources,
 	...trustedTypesPolicy,
 	...requireTrustedTypePolicy,
 	...sriPolicy,
 	...referrerHeaderOptions,
-	...actionSource,
 	...sandboxDirectives,
 ]);
 function isQuotedPolicy (policy: string): boolean {
 	if (policy === '*') return false;
-	// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-	// @ts-ignore
 	if (PolicySet.has(policy)) return true;
 	if (validCrypto.some((v) => policy.startsWith(`${v}-`))) return true;
 	return false;
@@ -111,33 +121,22 @@ export class CspDirectives {
 			'Report-To': normalizeArrayString(this.ReportTo).length ? JSON.stringify(this.ReportTo) : '',
 			'Referrer-Policy':this.ReferrerHeader,
 		};
-		directiveNamesList.forEach((directive) => {
-			let result = '';
-			const getRes = (obj: Directives) => {
-				let res = '';
-				if (typeof obj[directive] !== 'boolean') {
-					res = normalizeArrayString(obj[directive]).map((v) => {
-						if (typeof v === 'string') {
-							// if (v.includes(':') || v.includes('.')) debugger;
-							return isQuotedPolicy(v) ? ` '${v}'` : ` ${v}`;
-						}
-						return;
-					}).join('');
-				}
-				result = ` ${directive}${res};`;
-			};
-			if (this.CSP[directive]) {
-				getRes(this.CSP);
-				results['Content-Security-Policy'] += result;
-			}
-			if (this.ReportOnly && this.ReportOnly[directive]) {
-				results['Content-Security-Policy-Report-Only'] += result || (getRes(this.ReportOnly),result);
-			}
-		});
-		results['Content-Security-Policy-Report-Only'] =
-			results['Content-Security-Policy-Report-Only'].trim();
-		results['Content-Security-Policy'] =
-			results['Content-Security-Policy'].trim();
+		function serialize(policy: Directives): string {
+			return directiveNamesList.map((directive) => {
+				const value = policy[directive];
+				if (!value) return '';
+				if (value === true) return directive + ';';
+				const keywords: readonly string[] = keywordsFor(directive);
+				const sources = normalizeArrayString(value).map((token) =>
+					isQuotedPolicy(token) || keywords.includes(token) ? ` '${token}'` : ` ${token}`
+				);
+				return directive + sources.join('') + ';';
+			}).filter(Boolean).join(' ');
+		}
+		results['Content-Security-Policy'] = serialize(this.CSP);
+		if (this.ReportOnly) {
+			results['Content-Security-Policy-Report-Only'] = serialize(this.ReportOnly);
+		}
 		return results;
 	}
 }
