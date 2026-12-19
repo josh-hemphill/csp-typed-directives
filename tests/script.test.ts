@@ -52,3 +52,12 @@ it('uses the report subset even when the same directive is enforced', () => {
 	expect(headers['Content-Security-Policy']).toBe("script-src 'self';");
 	expect(headers['Content-Security-Policy-Report-Only']).toBe("script-src 'none';");
 });
+
+it('quotes nonces and hashes once alongside the new script keywords', () => {
+	const headers = new CspDirectives({
+		'script-src': ['nonce-YWJj', 'sha256-YWJj', wasm, '*'],
+	}).getHeaders();
+	expect(headers['Content-Security-Policy']).toBe(
+		"script-src 'nonce-YWJj' 'sha256-YWJj' 'wasm-unsafe-eval' *;",
+	);
+});

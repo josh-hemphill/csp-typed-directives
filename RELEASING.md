@@ -36,6 +36,12 @@ set `SMOKE_NODE` to an absolute Node 12.22.12 or 14.21.3 executable for
 a separate packed run. This mode skips editor checks and cannot replace
 the full matrix. CI uploads coverage and consumer evidence.
 
+TypeScript 7.1.2 writes `context canceled` and exits with status 1 on the
+LSP exit notification, even after a successful shutdown reply. The suite
+waits for the process and records that exact outcome only after all editor
+requests and shutdown have succeeded. Other nonzero exits fail the run.
+The separate compiler invocation must always pass on the candidate.
+
 In 1.2, Vite and picomatch move to supported transitive versions (#20, #25).
 Removing the legacy bundler, linter and release stack removes Rollup (#22),
 minimatch (#23), flatted (#24), handlebars (#26) and lodash-es (#27).

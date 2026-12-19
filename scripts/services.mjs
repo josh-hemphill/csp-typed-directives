@@ -23,13 +23,23 @@ export function legacy(pkg, cwd, file, config) {
 		},
 		getDefaultLibFileName: ts.getDefaultLibFilePath,
 	});
-	const diagnostics = service
+	const paths = service
 		.getProgram()
 		.getSourceFiles()
 		.map((item) => item.fileName);
 	const display = ts.displayPartsToString;
 	return {
-		paths: diagnostics,
+		paths,
+		diagnostics() {
+			return [...service.getSyntacticDiagnostics(file), ...service.getSemanticDiagnostics(file)].map(
+				({ code, start, length, messageText }) => ({
+					code,
+					start,
+					length,
+					message: ts.flattenDiagnosticMessageText(messageText, '\n'),
+				}),
+			);
+		},
 		completion(pos) {
 			return (
 				service
@@ -64,8 +74,15 @@ export function legacy(pkg, cwd, file, config) {
 export async function native(cwd, file, text) {
 	const proc = spawn(process.execPath, [resolve('node_modules/ts-current/bin/tsc'), '--lsp', '--stdio'], {
 		cwd,
-		stdio: ['pipe', 'pipe', 'inherit'],
+		stdio: ['pipe', 'pipe', 'pipe'],
 	});
+	let stderr = '';
+	proc.stderr.setEncoding('utf8').on('data', (chunk) => {
+		stderr += chunk;
+	});
+	const exited = new Promise((resolveExit) =>
+		proc.once('close', (code, signal) => resolveExit({ code, signal })),
+	);
 	const rpc = createMessageConnection(
 		new StreamMessageReader(proc.stdout),
 		new StreamMessageWriter(proc.stdin),
@@ -75,10 +92,20 @@ export async function native(cwd, file, text) {
 	const rootUri = pathToFileURL(cwd).href;
 	const request = (method, params) => rpc.sendRequest(method, params);
 	const close = async () => {
+		const timer = setTimeout(() => proc.kill(), 10000);
 		try {
 			await rpc.sendRequest('shutdown');
 			await rpc.sendNotification('exit');
+			const { code, signal } = await exited;
+			// TS 7.1.2 reports cancellation even after acknowledging shutdown.
+			// Only accept this exact exit after all editor requests and shutdown succeeded.
+			if (code === 1 && !signal && stderr.trim() === 'context canceled') {
+				console.log('TS7 acknowledged shutdown, then exited 1: context canceled');
+			} else if (code !== 0 || signal || stderr.trim()) {
+				throw Error('Unexpected language server exit: ' + JSON.stringify({ code, signal, stderr }));
+			}
 		} finally {
+			clearTimeout(timer);
 			rpc.dispose();
 			proc.stdin.end();
 		}
@@ -90,6 +117,7 @@ export async function native(cwd, file, text) {
 			workspaceFolders: [{ uri: rootUri, name: 'fixture' }],
 			capabilities: {
 				textDocument: {
+					diagnostic: {},
 					completion: {
 						completionItem: { resolveSupport: { properties: ['documentation', 'detail'] } },
 					},
@@ -114,6 +142,9 @@ export async function native(cwd, file, text) {
 		const definitions = await query('definition', text.indexOf('csp-typed-directives') + 1);
 		return {
 			paths: (definitions ?? []).map((d) => d.uri ?? d.targetUri),
+			async diagnostics() {
+				return (await request('textDocument/diagnostic', { textDocument: { uri } })).items;
+			},
 			async completion(pos) {
 				return (await items(pos)).map((i) => i.label).sort();
 			},

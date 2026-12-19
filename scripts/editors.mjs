@@ -11,6 +11,12 @@ const scripts = ['script-src', 'default-src'];
 const imports =
 	"import { CspDirectives, DirectiveMap, DirectivesObj, ValidSource } from 'csp-typed-directives';\n";
 const probes = {
+	annotated: "const annotated: DirectivesObj = {'script-src': '|'};",
+	algorithm:
+		"for(const item of DirectiveMap.get('child-src')!.values) if(typeof item === 'object' && item.displayName === 'Crypto Nonce/Hash Source') item.compose?.({Algorithm:'|',Hash:'x'});",
+	hoverCategory: "DirectiveMap.get('script-src')!.cate|gories;",
+	hoverComposer:
+		"for(const item of DirectiveMap.get('child-src')!.values) if(typeof item === 'object' && item.displayName === 'Hostname/URL Source') item.com|pose;",
 	keys: 'const keys: DirectivesObj = { | };',
 	map: "DirectiveMap.get('|');",
 	indexed: "const indexed: DirectivesObj['script-src'] = '|';",
@@ -32,7 +38,13 @@ for (const [id, name] of [
 		name +
 		"') item.compose?.({ | });";
 }
-const text = imports + Object.values(probes).join('\n').replaceAll('|', '');
+const negatives = [
+	"new CspDirectives({'img-src':'wasm-unsafe-eval'});",
+	"new CspDirectives({'script-src-attr':'inline-speculation-rules'});",
+	"new CspDirectives({'script-src-elem':'wasm-unsafe-eval'});",
+	"new CspDirectives({'script-src':'bogus'});",
+];
+const text = imports + Object.values(probes).join('\n').replaceAll('|', '') + '\n' + negatives.join('\n');
 const positions = {};
 let offset = imports.length;
 for (const [id, line] of Object.entries(probes)) {
@@ -121,14 +133,27 @@ async function inspect(consumer, pkgName, resolution, ext, candidate, save) {
 		);
 		const output = {};
 		for (const [key, pos] of Object.entries(positions)) {
-			const method = ['hover', 'signature'].includes(key) ? key : 'completion';
+			const method = key.startsWith('hover') ? 'hover' : key === 'signature' ? key : 'completion';
 			output[key] = await service[method](pos);
 		}
 		output.detail = await service.detail(
 			positions.keys,
 			output.keys.find((k) => k.includes('plugin-types')),
 		);
-		save('editor', { paths: service.paths, output, text, positions });
+		const diagnostics = await service.diagnostics();
+		save('editor', { paths: service.paths, output, text, positions, diagnostics });
+		// Compare locations and codes. The set of expected literals in diagnostic prose can change.
+		output.diagnostics = diagnostics
+			.filter((d) => !d.severity || d.severity === 1)
+			.map((d) => [d.range?.start.line ?? text.slice(0, d.start).split('\n').length - 1, d.code])
+			.sort();
+		for (const line of negatives) {
+			const index = text.split('\n').indexOf(line);
+			assert.ok(
+				output.diagnostics.some(([n]) => n === index),
+				line,
+			);
+		}
 		return output;
 	} finally {
 		await service.close();
@@ -139,14 +164,24 @@ function compare(old, next) {
 	const delta = {};
 	for (const [key, value] of Object.entries(old)) {
 		assert.ok(value && JSON.stringify(value).length > 2, key);
-		if (['signature', 'hover', 'detail'].includes(key)) {
-			const normalize = (v) => JSON.stringify(v).replaceAll(/\s/g, '');
+		if (key.startsWith('hover') || ['signature', 'detail', 'diagnostics'].includes(key)) {
+			const normalize = (v) =>
+				JSON.stringify(v, (_, part) => {
+					// TS7 reorders the host return union and may choose different property quotes.
+					if (key !== 'hoverComposer' || typeof part !== 'string') return part;
+					return part
+						.replace(/'(Port|Hostname|Protocol)'/g, '"$1"')
+						.replace(
+							/=> ([^)]+)\) \| undefined$/,
+							(_, types) => '=> ' + types.split(' | ').sort().join(' | ') + ') | undefined',
+						);
+				}).replaceAll(/\s/g, '');
 			assert.equal(normalize(next[key]), normalize(value), key);
 			continue;
 		}
 		const name = key.replace('[]', '');
 		const additions =
-			scripts.includes(name) || ['constructorValue', 'report', 'indexed'].includes(name)
+			scripts.includes(name) || ['constructorValue', 'report', 'indexed', 'annotated'].includes(name)
 				? [wasm, speculation]
 				: name === 'script-src-elem'
 					? [speculation]
@@ -159,6 +194,7 @@ function compare(old, next) {
 	assert.match(JSON.stringify(next.hover), /deprecated/);
 	assert.ok(next.host.some((k) => k.startsWith('Hostname')));
 	assert.ok(next.crypto.some((k) => k.startsWith('Algorithm')));
+	assert.deepEqual(next.algorithm, ['nonce', 'sha256', 'sha384', 'sha512']);
 	return delta;
 }
 
@@ -174,9 +210,7 @@ export async function checkEditors(old, current, output) {
 				const save = (label, data) =>
 					writeFileSync(join(output, id + '-' + label + '.json'), JSON.stringify(data, null, 2));
 				const before = await inspect(old, compiler, mode, ext, false, (k, v) => save('old-' + k, v));
-				const after = await inspect(current, compiler, mode, ext, true, (k, v) =>
-					save('new-' + k, v),
-				);
+				const after = await inspect(current, compiler, mode, ext, true, (k, v) => save('new-' + k, v));
 				save('delta', compare(before, after));
 			}
 	}
