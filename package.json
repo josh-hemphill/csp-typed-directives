@@ -78,7 +78,7 @@
 		"tsdown": "0.23.11",
 		"typescript": "6.0.3",
 		"vitest": "5.1.2",
-		"vscode-jsonrpc": "8.2.1"
+		"vscode-jsonrpc": "10.0.2"
 	},
 	"publishConfig": {
 		"access": "public"
